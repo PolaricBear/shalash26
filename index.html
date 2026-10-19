@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Группа 3 — статистика нового турнира</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 32px 16px;
+    min-height: 100vh;
+  }
+  .container { max-width: 1400px; margin: 0 auto; }
+  h1 {
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    background: linear-gradient(135deg, #f97316, #f59e0b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle {
+    text-align: center;
+    color: #64748b;
+    font-size: 14px;
+    margin-bottom: 28px;
+  }
+  .toolbar {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .btn-refresh {
+    background: linear-gradient(135deg, #f97316, #f59e0b);
+    color: #0f172a;
+    border: none;
+    padding: 10px 28px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.15s;
+  }
+  .btn-refresh:hover { opacity: 0.85; transform: scale(1.03); }
+  .btn-refresh:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .status {
+    text-align: center;
+    margin-bottom: 20px;
+    font-size: 13px;
+    min-height: 20px;
+  }
+  .status.loading { color: #f59e0b; }
+  .status.error { color: #ef4444; }
+  .status.done { color: #22c55e; }
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 16px;
+    background: #1e293b;
+    box-shadow: 0 4px 40px rgba(0,0,0,0.3);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  thead th {
+    background: #334155;
+    color: #f97316;
+    font-weight: 600;
+    padding: 12px 10px;
+    text-align: center;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    border-bottom: 2px solid #f97316;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  thead th:first-child {
+    text-align: left;
+    padding-left: 20px;
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: #334155;
+  }
+  thead th.sortable {
+    cursor: pointer;
+    user-select: none;
+  }
+  thead th.sortable:hover {
+    background: #475569;
+  }
+  thead th .sort-arrow {
+    display: inline-block;
+    margin-left: 4px;
+    opacity: 0.4;
+    font-size: 10px;
+  }
+  thead th.active-sort .sort-arrow {
+    opacity: 1;
+    color: #f97316;
+  }
+  thead th .sub {
+    display: block;
+    color: #94a3b8;
+    font-weight: 400;
+    font-size: 10px;
+    text-transform: none;
+    letter-spacing: 0;
+    margin-top: 2px;
+  }
+  tbody tr { transition: background 0.15s; }
+  tbody tr:hover { background: #283548; }
+  tbody td {
+    padding: 11px 10px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  tbody td:first-child {
+    text-align: left;
+    padding-left: 20px;
+    font-weight: 600;
+    color: #f1f5f9;
+    position: sticky;
+    left: 0;
+    background: #1e293b;
+    z-index: 1;
+  }
+  tbody tr:hover td:first-child {
+    background: #283548;
+  }
+  .rank {
+    display: inline-block;
+    width: 22px; height: 22px;
+    line-height: 22px;
+    border-radius: 6px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+  .rank-1, .rank-2, .rank-3, .rank-n { background: #334155; color: #94a3b8; }
+  .pos { color: #22c55e; }
+  .neg { color: #ef4444; }
+  .neu { color: #e2e8f0; }
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #334155, transparent);
+    margin: 24px 0 16px;
+  }
+  .sections {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+  }
+  .card {
+    background: #1e293b;
+    border-radius: 12px;
+    padding: 16px 20px;
+    border-left: 3px solid #334155;
+  }
+  .card h3 {
+    font-size: 14px;
+    color: #f97316;
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+  .card ul {
+    list-style: none;
+    font-size: 13px;
+    color: #cbd5e1;
+  }
+  .card li { padding: 3px 0; }
+  .card li strong { color: #f1f5f9; }
+  .empty-msg {
+    text-align: center;
+    padding: 60px 20px;
+    color: #64748b;
+    font-size: 15px;
+  }
+  .best-val { color: #22c55e !important; font-weight: 700; }
+  .worst-val { color: #ef4444 !important; font-weight: 700; }
+  .player-name-btn {
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+  }
+  .player-name-btn:hover { color: #f97316; }
+  .player-name-btn .expand-icon {
+    display: inline-block;
+    width: 1em;
+    margin-right: 2px;
+    color: #94a3b8;
+    font-size: 10px;
+    transition: transform 0.15s;
+  }
+  .player-name-btn.is-open .expand-icon { transform: rotate(90deg); color: #f97316; }
+  .player-detail-row > td {
+    padding: 0 !important;
+    background: #162032 !important;
+    text-align: left !important;
+    /* иначе tbody td:first-child { sticky } ломает внутренний pin */
+    position: relative !important;
+    left: auto !important;
+    z-index: auto !important;
+  }
+  .player-detail-row:hover > td { background: #162032 !important; }
+  /* Внутри широкой ячейки: липнет к левому краю .table-wrap при её скролле */
+  .player-games-pin {
+    position: sticky;
+    left: 0;
+    z-index: 5;
+    box-sizing: border-box;
+    background: #162032;
+  }
+  .player-games-wrap {
+    padding: 10px 12px 14px 0;
+    overflow-x: auto;
+    max-width: 100%;
+    box-sizing: border-box;
+    -webkit-overflow-scrolling: touch;
+  }
+  .player-games-table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .player-games-table th {
+    background: #1e293b;
+    color: #94a3b8;
+    font-weight: 600;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 1px 8px;
+    text-align: center;
+  }
+  .player-games-table th:first-child {
+    text-align: left;
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: #1e293b;
+  }
+  .player-games-table td {
+    padding: 1px 8px;
+    text-align: center !important;
+    color: #cbd5e1;
+    background: #162032 !important;
+    font-weight: 400 !important;
+  }
+  .player-games-table td:first-child {
+    text-align: left !important;
+    color: #e2e8f0;
+    font-weight: 500 !important;
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 2;
+    background: #162032 !important;
+  }
+  .player-games-empty {
+    color: #64748b;
+    font-size: 13px;
+    padding: 12px 0;
+  }
+
+  @media (max-width: 480px) {
+    body {
+      padding: 16px 8px;
+    }
+    .container {
+      max-width: 100%;
+    }
+    h1 {
+      font-size: 22px;
+      line-height: 1.2;
+    }
+    .subtitle {
+      font-size: 12px;
+      margin-bottom: 16px;
+    }
+    .btn-refresh {
+      width: 100%;
+      max-width: 280px;
+      padding: 10px 16px;
+      font-size: 13px;
+    }
+    .table-wrap {
+      border-radius: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+    table {
+      font-size: 12px;
+    }
+    thead th {
+      padding: 10px 6px;
+      font-size: 9px;
+    }
+    tbody td {
+      padding: 8px 6px;
+      font-size: 12px;
+    }
+    tbody td:first-child {
+      padding-left: 10px;
+      white-space: normal;
+      line-height: 1.2;
+      max-width: 120px;
+      min-width: 90px;
+    }
+    #shalashTable tbody td:first-child,
+    #playersTable tbody td:first-child {
+      max-width: 110px;
+      min-width: 90px;
+      white-space: normal;
+      word-break: break-word;
+    }
+    .rank {
+      width: 20px;
+      height: 20px;
+      line-height: 20px;
+      font-size: 10px;
+      margin-right: 6px;
+    }
+  }
+</style>
+<link rel="stylesheet" href="main-variants.css">
+</head>
+<body>
+<div class="container">
+  <h1>Группа 3 — статистика нового турнира</h1>
+  <p class="subtitle">Всё Смарт · текущие показатели команд и ШалаШ</p>
+
+  <div class="toolbar">
+    <button class="btn-refresh" id="refreshBtn" onclick="loadData()">🔄 Обновить данные</button>
+  </div>
+  <div class="status" id="status"></div>
+
+  <div class="table-wrap">
+    <table id="statsTable">
+      <thead>
+        <tr>
+          <th class="sortable" data-col="name">Команда <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="games">Матчи <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgPoints">Очки <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgRebound">Подборы <span class="sub">общ</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgDefRebound">Подборы <span class="sub">защ</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgOffRebound">Подборы <span class="sub">нап</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgAssist">Ассисты <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgSteal">Перехваты <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgBlock">Блокшоты <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgTurnover">Потери <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgFoul">Фолы <span class="sub">свои</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgOppFoul">Фолы <span class="sub">чужие</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgPlusMinus">+/- <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="kpi">KPI <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="shot1Pct">1-очк. <span class="sub">%</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="shot2Pct">2-очк. <span class="sub">%</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="shot3Pct">3-очк. <span class="sub">%</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="shotOnPlay">Броски <span class="sub">с игры</span> <span class="sort-arrow">⇅</span></th>
+        </tr>
+      </thead>
+      <tbody id="statsBody">
+        <tr><td colspan="18" class="empty-msg">Нажмите «Обновить данные» для загрузки статистики</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="divider"></div>
+
+  <h1 style="font-size:22px;margin-bottom:4px;">ШалаШ — статистика по матчам</h1>
+  <p class="subtitle">Группа 3 — показатели за каждый матч · клик по матчу — статистика игроков</p>
+  <div class="table-wrap">
+    <table id="shalashTable">
+      <thead>
+        <tr>
+          <th class="sortable" data-col="name" data-table="shalash">Матч <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgPoints" data-table="shalash">Очки <span class="sub">забили</span> <span class="sort-arrow">⇅</span></th>          
+		  <th class="sortable" data-col="avgOpponentPoints" data-table="shalash">Очки <span class="sub">пропустили</span> <span class="sort-arrow">⇅</span></th>
+		  <th class="sortable" data-col="avgPlusMinus" data-table="shalash">Разница <span class="sub">очков</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgRebound" data-table="shalash">Подборы <span class="sub">всего</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgDefRebound" data-table="shalash">Подборы <span class="sub">защ</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgOffRebound" data-table="shalash">Подборы <span class="sub">нап</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgAssist" data-table="shalash">Ассисты <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgSteal" data-table="shalash">Перехваты <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgBlock" data-table="shalash">Блокшоты <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgTurnover" data-table="shalash">Потери <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgFoul" data-table="shalash">Фолы <span class="sub">свои</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgOppFoul" data-table="shalash">Фолы <span class="sub">чужие</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="kpi" data-table="shalash">KPI <span class="sub">коэфф.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="shot1Pct" data-table="shalash">1-очк. <span class="sub">%</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="shot2Pct" data-table="shalash">2-очк. <span class="sub">%</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="shot3Pct" data-table="shalash">3-очк. <span class="sub">%</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="shotOnPlay" data-table="shalash">Броски <span class="sub">с игры</span> <span class="sort-arrow">⇅</span></th>
+        </tr>
+      </thead>
+      <tbody id="shalashBody">
+        <tr><td colspan="18" class="empty-msg">Загрузка...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="divider"></div>
+
+  <h1 style="font-size:22px;margin-bottom:4px;">ШалаШ — статистика по игрокам</h1>
+  <p class="subtitle">Средние показатели · клик по имени — статистика по матчам</p>
+  <div class="table-wrap">
+    <table id="playersTable">
+      <thead>
+        <tr>
+          <th class="sortable" data-col="name" data-table="players">Игрок <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="games" data-table="players">Матчи <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgPlayedTime" data-table="players">Время <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgPoints" data-table="players">Очки <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgRebound" data-table="players">Подборы <span class="sub">всего</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgDefRebound" data-table="players">Подборы <span class="sub">защ</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgOffRebound" data-table="players">Подборы <span class="sub">нап</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgAssist" data-table="players">Ассисты <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgSteal" data-table="players">Перехваты <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgBlock" data-table="players">Блокшоты <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgTurnover" data-table="players">Потери <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgFoul" data-table="players">Фолы <span class="sub">свои</span> <span class="sort-arrow">⇅</span></th>          
+		  <th class="sortable" data-col="AvgOpponentFoul" data-table="players">Фолы <span class="sub">чужие</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgKPI" data-table="players">KPI <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="avgPlusMinus" data-table="players">+/- <span class="sub">средн.</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="shot1Pct" data-table="players">1-очк. <span class="sub">%</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="shot2Pct" data-table="players">2-очк. <span class="sub">%</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="shot3Pct" data-table="players">3-очк. <span class="sub">%</span> <span class="sort-arrow">⇅</span></th>
+          <th class="sortable" data-col="shotOnPlay" data-table="players">Броски <span class="sub">с игры</span> <span class="sort-arrow">⇅</span></th>
+        </tr>
+      </thead>
+      <tbody id="playersBody">
+        <tr><td colspan="19" class="empty-msg">Загрузка...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="divider"></div>
+
+  <h2 class="summer-heading">Летний турнир — ориентир</h2>
+  <p class="summer-subtitle">Серые или первые значения — статичный снимок лета 2026. Текущий турнир обновляется по API.</p>
+  <div id="summerReference"></div>
+
+</div>
+
+<script src="past-season.js"></script>
+<script src="current-season.js"></script>
+<script src="stats-data.js"></script>
+<script src="main-reference.js"></script>
+<script>
+const MAIN_VARIANT = 'ledger';
+const GROUP_TEAMS = [
+  'Basket Unity',
+  'Black cats',
+  'Grizzly Plus',
+  'Huskies-2',
+  'IT-Basket',
+  'Titans GG',
+  'БК Просвет',
+  'Драконы',
+  'Спартак',
+  'ШалаШ',
+];
+
+// Оба массива редактируются один раз в current-season.js.
+const GROUP_GAME_IDS = window.GROUP_GAME_IDS;
+const SHALASH_GAMES = window.CURRENT_GAMES;
+
+const GAME_IDS = [...new Set([...GROUP_GAME_IDS, ...SHALASH_GAMES.map(game => game.id)])];
+const LAST_GAME_ID = SHALASH_GAMES.length ? SHALASH_GAMES[SHALASH_GAMES.length - 1].id : null;
+const API_BASE = 'https://reg.infobasket.su/Comp/GetTeamStatsForPreview';
+const SHALASH_ONLINE_BASE = 'https://reg.infobasket.su/Widget/GetOnline';
+const SHALASH_TEAM_ID = 78494;
+
+let sortCol = 'kpi';
+let sortAsc = false;
+let currentTeams = [];
+let shalashSortCol = 'name';
+let shalashSortAsc = true;
+let currentShalashGames = [];
+let playersSortCol = 'name';
+let playersSortAsc = true;
+let currentPlayers = [];
+let playerGameLogs = new Map();
+let playerStatsAccumulator = StatsData.createPlayerAccumulator(SHALASH_TEAM_ID);
+let expandedPlayerKey = null;
+let expandedMatchKey = null;
+const PLAYERS_COLSPAN = 19;
+const SHALASH_COLSPAN = 18;
+
+function setStatus(text, cls) {
+  const el = document.getElementById('status');
+  el.textContent = text;
+  el.className = 'status ' + (cls || '');
+}
+
+function getName(team) {
+  const tn = team.TeamName;
+  if (typeof tn === 'string') return tn;
+  if (tn && tn.CompTeamShortNameRu) return tn.CompTeamShortNameRu;
+  if (tn && tn.TeamName) return tn.TeamName;
+  return tn || 'Без имени';
+}
+
+function avg(team, key) {
+  const val = team['Avg' + key];
+  if (val == null) return null;
+  if (typeof val === 'number') return val;
+  return parseFloat(val.replace(',', '.'));
+}
+
+function shotPct(team, key) {
+  const val = team['Shot' + key + 'Percent'];
+  if (val == null) return null;
+  if (typeof val === 'number') return val;
+  return parseFloat(val.replace(',', '.'));
+}
+
+function shotOnPlay(team) {
+  const totalGoals = team.Goal23 || 0;
+  const totalShots = team.Shot23 || 0;
+  if (!totalShots || !totalGoals) return null;
+  return (totalGoals / totalShots) * 100;
+}
+
+function fmt(num) {
+  if (num == null) return '—';
+  return num % 1 === 0 ? num.toString() : num.toFixed(1);
+}
+
+function fmtPct(num) {
+  if (num == null) return '—';
+  return num.toFixed(1);
+}
+
+function fmtDiff(num) {
+  if (num == null) return '—';
+  return num > 0 ? '+' + num.toFixed(1) : num.toFixed(1);
+}
+
+function clsDiff(num) {
+  if (num == null) return 'neu';
+  return num > 0 ? 'pos' : num < 0 ? 'neg' : 'neu';
+}
+
+function parseTeam(team) {
+  const name = getName(team);
+  return {
+    name: name,
+    games: team.GameCount || 0,
+    avgPoints: avg(team, 'Points'),
+    avgRebound: avg(team, 'Rebound'),
+    avgDefRebound: avg(team, 'DefRebound'),
+    avgOffRebound: avg(team, 'OffRebound'),
+    avgAssist: avg(team, 'Assist'),
+    avgSteal: avg(team, 'Steal'),
+    avgBlock: avg(team, 'Blocks'),
+    avgTurnover: avg(team, 'Turnover'),
+    avgFoul: avg(team, 'Foul'),
+    avgOppFoul: avg(team, 'OpponentFoul'),
+    avgPlusMinus: avg(team, 'PlusMinus'),
+    kpi: StatsData.averageTeamKpi(team),
+    shot1Pct: shotPct(team, '1'),
+    shot2Pct: shotPct(team, '2'),
+    shot3Pct: shotPct(team, '3'),
+    shotOnPlay: shotOnPlay(team),
+  };
+}
+
+function isShalashTeam(team) {
+  if (team.TeamID === SHALASH_TEAM_ID) return true;
+  const name = getName(team).toLowerCase();
+  return name.includes('шал');
+}
+
+function parsePct(val) {
+  if (val == null || val === '') return null;
+  if (typeof val === 'number') return val;
+  return parseFloat(String(val).replace('%', '').replace(',', '.'));
+}
+
+function computeKpi(team) {
+  const shot1 = team.Shot1 || 0, goal1 = team.Goal1 || 0;
+  const shot2 = team.Shot2 || 0, goal2 = team.Goal2 || 0;
+  const shot3 = team.Shot3 || 0, goal3 = team.Goal3 || 0;
+  const miss = (shot2 - goal2) + (shot3 - goal3) + (shot1 - goal1);
+  return (team.Points || 0) + (team.Rebound || 0) + (team.Assist || 0) + (team.Steal || 0) + (team.Blocks || 0)
+    + (team.OpponentFoul || 0) - miss - (team.Turnover || 0) - (team.Foul || 0);
+}
+
+function normalizePlayerName(name) {
+  return String(name || '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function nameMatchKey(name) {
+  return normalizePlayerName(name).split(' ').filter(Boolean).sort().join(' ');
+}
+
+function makePlayerKey(personId, name) {
+  if (personId != null && personId !== '' && Number(personId) !== 0) return 'id:' + personId;
+  return 'name:' + normalizePlayerName(name);
+}
+
+function addPlayerGameLog(personId, name, log) {
+  const idKey = (personId != null && personId !== '' && Number(personId) !== 0) ? 'id:' + personId : null;
+  const nameKey = 'name:' + normalizePlayerName(name);
+  const tokensKey = 'tokens:' + nameMatchKey(name);
+  let arr = (idKey && playerGameLogs.get(idKey)) || playerGameLogs.get(nameKey) || playerGameLogs.get(tokensKey);
+  if (!arr) {
+    arr = [];
+    if (idKey) playerGameLogs.set(idKey, arr);
+    if (nameKey !== 'name:') playerGameLogs.set(nameKey, arr);
+    if (tokensKey !== 'tokens:') playerGameLogs.set(tokensKey, arr);
+  } else {
+    if (idKey && !playerGameLogs.has(idKey)) playerGameLogs.set(idKey, arr);
+    if (nameKey !== 'name:' && !playerGameLogs.has(nameKey)) playerGameLogs.set(nameKey, arr);
+    if (tokensKey !== 'tokens:' && !playerGameLogs.has(tokensKey)) playerGameLogs.set(tokensKey, arr);
+  }
+  arr.push(log);
+}
+
+function parseOnlinePlayerGame(player, meta) {
+  const shot2 = player.Shot2 || 0, goal2 = player.Goal2 || 0;
+  const shot3 = player.Shot3 || 0, goal3 = player.Goal3 || 0;
+  const shotOnPlay = (shot2 + shot3) ? ((goal2 + goal3) / (shot2 + shot3)) * 100 : null;
+  const matchLabel = `${meta.date} vs ${meta.opponent}${meta.score ? ` (${meta.score})` : ''}`;
+  return {
+    label: matchLabel,
+    match: matchLabel,
+    score: meta.score,
+    playedTime: parseNumericValue(player.PlayedTime) ?? parseNumericValue(player.Seconds),
+    points: parseNumericValue(player.Points) ?? 0,
+    rebound: parseNumericValue(player.Rebound) ?? 0,
+    defRebound: parseNumericValue(player.DefRebound) ?? 0,
+    offRebound: parseNumericValue(player.OffRebound) ?? 0,
+    assist: parseNumericValue(player.Assist) ?? 0,
+    steal: parseNumericValue(player.Steal) ?? 0,
+    block: parseNumericValue(player.Blocks) ?? 0,
+    turnover: parseNumericValue(player.Turnover) ?? 0,
+    foul: parseNumericValue(player.Foul) ?? 0,
+    oppFoul: parseNumericValue(player.OpponentFoul) ?? 0,
+    kpi: computeKpi(player),
+    plusMinus: parseNumericValue(player.PlusMinus),
+    shot1Pct: parsePercentValue(player.Shot1Percent),
+    shot2Pct: parsePercentValue(player.Shot2Percent),
+    shot3Pct: parsePercentValue(player.Shot3Percent),
+    shotOnPlay,
+  };
+}
+
+function collectMatchPlayers(data, meta) {
+  const teams = data.GameTeams || [];
+  const shalash = teams.find(isShalashTeam);
+  if (!shalash) return [];
+  return (shalash.Players || [])
+    .filter(Boolean)
+    .map(player => {
+      const name = pickPlayerName(player);
+      if (!name || name === 'Без имени') return null;
+      const log = parseOnlinePlayerGame(player, meta);
+      return { ...log, label: name, name };
+    })
+    .filter(Boolean);
+}
+
+function collectPlayerGameLogsFromOnline(data, meta) {
+  const teams = data.GameTeams || [];
+  const shalash = teams.find(isShalashTeam);
+  if (!shalash) return;
+  const rawPlayers = shalash.Players || [];
+  for (const player of rawPlayers) {
+    if (!player) continue;
+    const name = pickPlayerName(player);
+    if (!name || name === 'Без имени') continue;
+    addPlayerGameLog(player.PersonID ?? player.PersonId, name, parseOnlinePlayerGame(player, meta));
+  }
+}
+
+function lookupPlayerGameLogs(player) {
+  if (player.personId != null && player.personId !== '' && Number(player.personId) !== 0) {
+    const byId = playerGameLogs.get('id:' + player.personId);
+    if (byId) return byId;
+  }
+  return playerGameLogs.get('name:' + normalizePlayerName(player.name))
+    || playerGameLogs.get('tokens:' + nameMatchKey(player.name))
+    || [];
+}
+
+function attachPlayerGameLogs(players) {
+  return players.map(player => ({
+    ...player,
+    key: makePlayerKey(player.personId, player.name),
+    gameLogs: lookupPlayerGameLogs(player),
+  }));
+}
+
+function shotOnPlayFromOnline(team) {
+  const totalGoals = (team.Goal2 || 0) + (team.Goal3 || 0);
+  const totalShots = (team.Shot2 || 0) + (team.Shot3 || 0);
+  if (!totalShots) return null;
+  return (totalGoals / totalShots) * 100;
+}
+
+function parseOnlineGameTeam(team, meta, plusMinus, opponentPoints, players) {
+  const label = `${meta.date} vs ${meta.opponent} (${meta.score})`;
+  return {
+    name: label,
+    key: 'game:' + meta.id,
+    players: players || [],
+    avgPoints: team.Points,
+    avgOpponentPoints: opponentPoints,
+    avgPlusMinus: plusMinus,
+    avgRebound: team.Rebound,
+    avgDefRebound: team.DefRebound,
+    avgOffRebound: team.OffRebound,
+    avgAssist: team.Assist,
+    avgSteal: team.Steal,
+    avgBlock: team.Blocks || 0,
+    avgTurnover: team.Turnover,
+    avgFoul: team.Foul,
+    avgOppFoul: team.OpponentFoul,
+    kpi: computeKpi(team),
+    shot1Pct: parsePct(team.Shot1Percent),
+    shot2Pct: parsePct(team.Shot2Percent),
+    shot3Pct: parsePct(team.Shot3Percent),
+    shotOnPlay: shotOnPlayFromOnline(team),
+  };
+}
+
+function teamKey(name) {
+  return StatsData.canonicalGroupTeamKey(name);
+}
+
+function emptyGroupTeam(name) {
+  return {
+    name,
+    games: 0,
+    avgPoints: null,
+    avgRebound: null,
+    avgDefRebound: null,
+    avgOffRebound: null,
+    avgAssist: null,
+    avgSteal: null,
+    avgBlock: null,
+    avgTurnover: null,
+    avgFoul: null,
+    avgOppFoul: null,
+    avgPlusMinus: null,
+    kpi: 0,
+    shot1Pct: null,
+    shot2Pct: null,
+    shot3Pct: null,
+    shotOnPlay: null,
+  };
+}
+
+function aggregate(allTeams) {
+  const byName = new Map();
+  for (const team of allTeams) byName.set(teamKey(team.name), team);
+  return GROUP_TEAMS.map(name => {
+    const team = byName.get(teamKey(name));
+    return team ? { ...team, name } : emptyGroupTeam(name);
+  });
+}
+
+function sortData(teams, col, asc) {
+  return [...teams].sort((a, b) => {
+    if (col === 'name') {
+      return asc ? a.name.localeCompare(b.name, 'ru') : b.name.localeCompare(a.name, 'ru');
+    }
+    const va = a[col] == null ? -Infinity : a[col];
+    const vb = b[col] == null ? -Infinity : b[col];
+    return asc ? va - vb : vb - va;
+  });
+}
+
+function updateSortArrows(col) {
+  document.querySelectorAll('thead th.sortable').forEach(th => {
+    th.classList.toggle('active-sort', th.dataset.col === col);
+    const arrow = th.querySelector('.sort-arrow');
+    if (arrow) arrow.textContent = th.dataset.col === col ? (sortAsc ? '↑' : '↓') : '⇅';
+  });
+}
+
+function rankClass(i) {
+  if (i === 0) return 'rank-1';
+  if (i === 1) return 'rank-2';
+  if (i === 2) return 'rank-3';
+  return 'rank-n';
+}
+
+function colDirection(col) {
+  // negative = fewer is better (turnovers, fouls)
+  if (col === 'avgTurnover' || col === 'avgFoul') return -1;
+  return 1; // higher is better
+}
+
+function bestWorstClass(col, val, teams) {
+  if (val == null) return '';
+  const dir = colDirection(col);
+  let best = null, worst = null;
+  for (const t of teams) {
+    const v = t[col];
+    if (v == null) continue;
+    const nv = Number(v);
+    if (isNaN(nv)) continue;
+    if (best == null || dir * nv > dir * best) best = nv;
+    if (worst == null || dir * nv < dir * worst) worst = nv;
+  }
+  if (val === best && best !== worst) return 'best-val';
+  if (val === worst && best !== worst) return 'worst-val';
+  return '';
+}
+
+function renderTable(teams) {
+  currentTeams = teams;
+  const sorted = sortData(teams, sortCol, sortAsc);
+  const tbody = document.getElementById('statsBody');
+
+  if (sorted.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="18" class="empty-msg">Нет данных</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = sorted.map((t, i) => {
+    const cells = [
+      ['neu', t.games, null],
+      [null, t.avgPoints, 'avgPoints'],
+      [null, t.avgRebound, 'avgRebound'],
+      [null, t.avgDefRebound, 'avgDefRebound'],
+      [null, t.avgOffRebound, 'avgOffRebound'],
+      [null, t.avgAssist, 'avgAssist'],
+      [null, t.avgSteal, 'avgSteal'],
+      [null, t.avgBlock, 'avgBlock'],
+      [null, t.avgTurnover, 'avgTurnover'],
+      [null, t.avgFoul, 'avgFoul'],
+      [null, t.avgOppFoul, 'avgOppFoul'],
+      [null, t.avgPlusMinus, 'avgPlusMinus'],
+      [null, t.kpi, 'kpi'],
+      [null, t.shot1Pct, 'shot1Pct'],
+      [null, t.shot2Pct, 'shot2Pct'],
+      [null, t.shot3Pct, 'shot3Pct'],
+      [null, t.shotOnPlay, 'shotOnPlay'],
+    ];
+    const rowCells = cells.map(([baseCls, val, col]) => {
+      const extra = col ? bestWorstClass(col, val, teams) : '';
+      const cls = [baseCls, extra].filter(Boolean).join(' ');
+      return `<td class="${cls}">${col === 'kpi' ? val : (val != null ? fmt(val) : '—')}</td>`;
+    });
+    return `<tr><td><span class="rank ${rankClass(i)}">${i + 1}</span>${t.name}</td>${rowCells.join('')}</tr>`;
+  }).join('');
+
+}
+
+function updateShalashSortArrows(col) {
+  document.querySelectorAll('#shalashTable thead th.sortable').forEach(th => {
+    th.classList.toggle('active-sort', th.dataset.col === col);
+    const arrow = th.querySelector('.sort-arrow');
+    if (arrow) arrow.textContent = th.dataset.col === col ? (shalashSortAsc ? '↑' : '↓') : '⇅';
+  });
+}
+
+function renderShalashTable(games) {
+  currentShalashGames = games;
+  const sorted = sortData(games, shalashSortCol, shalashSortAsc);
+  const tbody = document.getElementById('shalashBody');
+
+  if (sorted.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="${SHALASH_COLSPAN}" class="empty-msg">Нет данных</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = sorted.map((t, i) => {
+    const cells = [
+      [null, t.avgPoints, 'avgPoints'],
+      [null, t.avgOpponentPoints, 'avgOpponentPoints'],
+      [null, t.avgPlusMinus, 'avgPlusMinus'],
+      [null, t.avgRebound, 'avgRebound'],
+      [null, t.avgDefRebound, 'avgDefRebound'],
+      [null, t.avgOffRebound, 'avgOffRebound'],
+      [null, t.avgAssist, 'avgAssist'],
+      [null, t.avgSteal, 'avgSteal'],
+      [null, t.avgBlock, 'avgBlock'],
+      [null, t.avgTurnover, 'avgTurnover'],
+      [null, t.avgFoul, 'avgFoul'],
+      [null, t.avgOppFoul, 'avgOppFoul'],
+      [null, t.kpi, 'kpi'],
+      [null, t.shot1Pct, 'shot1Pct'],
+      [null, t.shot2Pct, 'shot2Pct'],
+      [null, t.shot3Pct, 'shot3Pct'],
+      [null, t.shotOnPlay, 'shotOnPlay'],
+    ];
+    const rowCells = cells.map(([baseCls, val, col]) => {
+      const extra = col ? bestWorstClass(col, val, games) : '';
+      const cls = [baseCls, extra].filter(Boolean).join(' ');
+      const display = col === 'kpi' ? val : (val != null ? fmt(val) : '—');
+      return `<td class="${cls}">${display}</td>`;
+    });
+    const isOpen = expandedMatchKey === t.key;
+    const nameBtn = `<button type="button" class="player-name-btn${isOpen ? ' is-open' : ''}" data-match-key="${escapeAttr(t.key)}" title="Статистика игроков матча"><span class="expand-icon">▸</span>${escapeHtml(t.name)}</button>`;
+    const mainRow = `<tr class="match-row" data-match-key="${escapeAttr(t.key)}"><td><span class="rank ${rankClass(i)}">${i + 1}</span>${nameBtn}</td>${rowCells.join('')}</tr>`;
+    if (!isOpen) return mainRow;
+    const detail = `<tr class="player-detail-row"><td colspan="${SHALASH_COLSPAN}"><div class="player-games-pin"><div class="player-games-wrap">${renderNestedPlayerStats(sortNestedByKpi(t.players), 'Игрок')}</div></div></td></tr>`;
+    return mainRow + detail;
+  }).join('');
+  syncPlayerGamesPinWidths();
+}
+
+function sortNestedByKpi(rows) {
+  return [...(rows || [])].sort((a, b) => (b.kpi || 0) - (a.kpi || 0));
+}
+
+function toggleMatchExpand(matchKey) {
+  expandedMatchKey = expandedMatchKey === matchKey ? null : matchKey;
+  renderShalashTable(currentShalashGames);
+}
+
+function handleShalashSort(col) {
+  if (currentShalashGames.length === 0) return;
+  if (shalashSortCol === col) {
+    shalashSortAsc = !shalashSortAsc;
+  } else {
+    shalashSortCol = col;
+    shalashSortAsc = col === 'name';
+  }
+  updateShalashSortArrows(col);
+  renderShalashTable(currentShalashGames);
+}
+
+async function loadShalashGames() {
+  const tbody = document.getElementById('shalashBody');
+  const games = [];
+  playerGameLogs = new Map();
+  playerStatsAccumulator = StatsData.createPlayerAccumulator(SHALASH_TEAM_ID);
+
+  if (SHALASH_GAMES.length === 0) {
+    currentShalashGames = [];
+    tbody.innerHTML = `<tr><td colspan="${SHALASH_COLSPAN}" class="empty-msg">Добавьте сыгранные матчи ШалаШ в массив SHALASH_GAMES</td></tr>`;
+    return;
+  }
+
+  for (const meta of SHALASH_GAMES) {
+    try {
+      const url = `${SHALASH_ONLINE_BASE}/${meta.id}?format=json&lang=ru`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      playerStatsAccumulator.addGame(data);
+      const teams = data.GameTeams || [];
+      const shalash = teams.find(isShalashTeam);
+      if (!shalash) throw new Error('Команда не найдена');
+      const opponent = teams.find(t => t !== shalash);
+      const plusMinus = opponent ? shalash.Score - opponent.Score : null;
+      const opponentPoints = opponent ? opponent.Score : null;
+      const matchPlayers = collectMatchPlayers(data, meta);
+      games.push(parseOnlineGameTeam(shalash, meta, plusMinus, opponentPoints, matchPlayers));
+      collectPlayerGameLogsFromOnline(data, meta);
+    } catch (e) {
+      console.warn(`Ошибка загрузки матча ШАЛАШ ${meta.id}:`, e.message);
+    }
+  }
+
+  if (games.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="${SHALASH_COLSPAN}" class="empty-msg">Ошибка загрузки данных по матчам ШАЛАШ</td></tr>`;
+    return;
+  }
+
+  expandedMatchKey = null;
+  shalashSortCol = 'name';
+  shalashSortAsc = true;
+  updateShalashSortArrows('name');
+  renderShalashTable(games);
+}
+
+function parseNumericValue(val) {
+  if (val == null || val === '' || val === '-') return null;
+  if (typeof val === 'number') return val;
+  const str = String(val).trim().replace(/%/g, '').replace(/\s/g, '').replace(',', '.');
+  if (!str) return null;
+  if (/^\d+:\d{1,2}$/.test(str)) {
+    const [minutes, seconds] = str.split(':').map(Number);
+    return minutes * 60 + seconds;
+  }
+  const num = Number(str);
+  return Number.isFinite(num) ? num : null;
+}
+
+function parsePercentValue(val) {
+  return parseNumericValue(val);
+}
+
+function pickPlayerName(player) {
+  const info = player.PersonInfo || player.Person || {};
+  const candidates = [
+    player.PersonNameRu,
+    player.PersonName2,
+    player.PersonName1,
+    player.PersonName,
+    player.PersonNameEn,
+    player.PlayerName,
+    player.Name,
+    player.FullName,
+    player.DisplayName,
+    info.PersonNameRu,
+    info.PersonName2,
+    info.PersonName1,
+    info.PersonName,
+    info.PlayerName,
+    info.Name,
+    info.FullName,
+    info.DisplayName,
+    info.PersonFullNameRu,
+    info.PersonFullNameEn,
+    info.PersonFirstNameRu && info.PersonLastNameRu ? `${info.PersonLastNameRu} ${info.PersonFirstNameRu}`.trim() : null,
+    player.LastNameRu && player.FirstNameRu ? `${player.LastNameRu} ${player.FirstNameRu}`.trim() : null,
+    info.PersonFirstNameRu && info.PersonLastNameRu ? `${info.PersonFirstNameRu} ${info.PersonLastNameRu}`.trim() : null,
+    info.PersonFirstNameEn && info.PersonLastNameEn ? `${info.PersonFirstNameEn} ${info.PersonLastNameEn}`.trim() : null,
+  ];
+
+  for (const cand of candidates) {
+    if (typeof cand === 'string' && cand.trim()) return cand.trim();
+  }
+
+  return 'Без имени';
+}
+
+function hasPlayerStats(team) {
+  if (!team || typeof team !== 'object') return false;
+  return [team.Players, team.PlayerStats, team.PlayerStatsList, team.PlayersList, team.Stats, team.PlayerList]
+    .some(list => Array.isArray(list) || (list && typeof list === 'object' && !Array.isArray(list)));
+}
+
+function findShalashTeamFromPreview(data, shalashTeamID) {
+  const matches = [];
+
+  const visit = (value) => {
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+
+    const teamId = value.TeamID ?? value.TeamId ?? value.TeamIdValue ?? value.Id;
+    const teamName = value.TeamName || value.Team || value.Name || value.TeamData;
+    const nameText = typeof teamName === 'string'
+      ? teamName
+      : (teamName && (teamName.CompTeamShortNameRu || teamName.TeamName || teamName.Name)) || '';
+    const isShalash = teamId === shalashTeamID || String(nameText).toLowerCase().includes('шал');
+
+    if (isShalash && hasPlayerStats(value)) {
+      matches.push(value);
+      return;
+    }
+
+    Object.values(value).forEach(visit);
+  };
+
+  visit(data);
+  return matches[0] || null;
+}
+
+function parsePlayerStatsFromPreview(data, shalashTeamID) {
+  const team = findShalashTeamFromPreview(data, shalashTeamID);
+  if (!team) return [];
+
+  const rawPlayers = team.Players || team.PlayerStats || team.PlayerStatsList || team.PlayersList || team.Stats || team.PlayerList || [];
+  const playerList = Array.isArray(rawPlayers) ? rawPlayers : Object.values(rawPlayers || {});
+
+  return playerList
+    .filter(Boolean)
+    .map(player => ({
+      name: pickPlayerName(player),
+      personId: player.PersonID ?? player.PersonId ?? (player.PersonInfo && player.PersonInfo.PersonID) ?? null,
+      games: parseNumericValue(player.GameCount) ?? parseNumericValue(player.Games) ?? parseNumericValue(player.Matches) ?? 0,
+      avgPlayedTime: parseNumericValue(player.AvgPlayedTime) ?? parseNumericValue(player.PlayedTime),
+      avgPoints: parseNumericValue(player.AvgPoints) ?? parseNumericValue(player.Points),
+      avgRebound: parseNumericValue(player.AvgRebound) ?? parseNumericValue(player.Rebound),
+      avgDefRebound: parseNumericValue(player.AvgDefRebound) ?? parseNumericValue(player.DefRebound),
+      avgOffRebound: parseNumericValue(player.AvgOffRebound) ?? parseNumericValue(player.OffRebound),
+      avgAssist: parseNumericValue(player.AvgAssist) ?? parseNumericValue(player.Assist),
+      avgSteal: parseNumericValue(player.AvgSteal) ?? parseNumericValue(player.Steal),
+      avgBlock: parseNumericValue(player.AvgBlocks) ?? parseNumericValue(player.Blocks),
+      avgTurnover: parseNumericValue(player.AvgTurnover) ?? parseNumericValue(player.Turnover),
+      avgFoul: parseNumericValue(player.AvgFoul) ?? parseNumericValue(player.Foul),
+      AvgOpponentFoul: parseNumericValue(player.AvgOpponentFoul) ?? parseNumericValue(player.OpponentFoul),
+	  avgKPI: parseNumericValue(player.AvgKPI) ?? parseNumericValue(player.KPI),
+      avgPlusMinus: parseNumericValue(player.AvgPlusMinus) ?? parseNumericValue(player.PlusMinus),
+      shot1Pct: parsePercentValue(player.Shot1Percent),
+      shot2Pct: parsePercentValue(player.Shot2Percent),
+      shot3Pct: parsePercentValue(player.Shot3Percent),
+      shotOnPlay: parsePercentValue(player.Shot23Percent),
+    }))
+    .filter(player => player.name);
+}
+
+function formatPlayedTime(value) {
+  if (value == null || value === '') return '—';
+
+  if (typeof value === 'number') {
+    const totalSeconds = Math.round(value);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${String(seconds).padStart(2, '0')}`;
+  }
+
+  const str = String(value).trim();
+  if (!str) return '—';
+  if (/^\d+:\d{1,2}$/.test(str)) return str;
+
+  const numeric = parseNumericValue(str);
+  if (numeric == null) return str;
+
+  const minutes = Math.floor(numeric / 60);
+  const seconds = Math.round(numeric % 60);
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+async function loadPlayerStats() {
+  const tbody = document.getElementById('playersBody');
+
+  if (!LAST_GAME_ID) {
+    currentPlayers = [];
+    tbody.innerHTML = `<tr><td colspan="${PLAYERS_COLSPAN}" class="empty-msg">Статистика игроков появится после добавления первой игры ШалаШ</td></tr>`;
+    return;
+  }
+
+  try {
+    const url = `${API_BASE}/${LAST_GAME_ID}?compId=0`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    const previewPlayers = parsePlayerStatsFromPreview(data, SHALASH_TEAM_ID);
+    const fallbackPlayers = playerStatsAccumulator.toPlayers();
+    const players = attachPlayerGameLogs(previewPlayers.length ? previewPlayers : fallbackPlayers);
+    currentPlayers = players;
+    expandedPlayerKey = null;
+
+    if (players.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="${PLAYERS_COLSPAN}" class="empty-msg">Нет данных по игрокам ШАЛАШ</td></tr>`;
+      return;
+    }
+
+    playersSortCol = 'name';
+    playersSortAsc = true;
+    updatePlayersSortArrows('name');
+    renderPlayersTable(players);
+  } catch (e) {
+    currentPlayers = [];
+    tbody.innerHTML = `<tr><td colspan="${PLAYERS_COLSPAN}" class="empty-msg">Не удалось загрузить данные по игрокам ШАЛАШ</td></tr>`;
+    console.warn('Ошибка загрузки игроков ШАЛАШ:', e.message);
+  }
+}
+
+function updatePlayersSortArrows(col) {
+  document.querySelectorAll('#playersTable thead th.sortable').forEach(th => {
+    th.classList.toggle('active-sort', th.dataset.col === col);
+    const arrow = th.querySelector('.sort-arrow');
+    if (arrow) arrow.textContent = th.dataset.col === col ? (playersSortAsc ? '↑' : '↓') : '⇅';
+  });
+}
+
+function renderNestedPlayerStats(rows, firstHeader) {
+  if (!rows || rows.length === 0) {
+    return '<div class="player-games-empty">Нет данных по игрокам</div>';
+  }
+
+  const body = rows.map(g => {
+    const cells = [
+      g.label || g.name || g.match || '—',
+      formatPlayedTime(g.playedTime),
+      fmt(g.points),
+      fmt(g.rebound),
+      fmt(g.defRebound),
+      fmt(g.offRebound),
+      fmt(g.assist),
+      fmt(g.steal),
+      fmt(g.block),
+      fmt(g.turnover),
+      fmt(g.foul),
+      fmt(g.oppFoul),
+      fmt(g.kpi),
+      g.plusMinus == null ? '—' : fmtDiff(g.plusMinus),
+      g.shot1Pct == null ? '—' : fmtPct(g.shot1Pct),
+      g.shot2Pct == null ? '—' : fmtPct(g.shot2Pct),
+      g.shot3Pct == null ? '—' : fmtPct(g.shot3Pct),
+      g.shotOnPlay == null ? '—' : fmtPct(g.shotOnPlay),
+    ];
+    return `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+  }).join('');
+
+  return `<table class="player-games-table">
+    <thead>
+      <tr>
+        <th>${firstHeader}</th>
+        <th>Время</th>
+        <th>Очки</th>
+        <th>Подб.</th>
+        <th>Защ</th>
+        <th>Нап</th>
+        <th>Асс</th>
+        <th>Пер</th>
+        <th>Блк</th>
+        <th>Пот</th>
+        <th>Фол</th>
+        <th>Ч.фол</th>
+        <th>KPI</th>
+        <th>+/-</th>
+        <th>1%</th>
+        <th>2%</th>
+        <th>3%</th>
+        <th>С игры</th>
+      </tr>
+    </thead>
+    <tbody>${body}</tbody>
+  </table>`;
+}
+
+function renderPlayerGameLogs(gameLogs) {
+  if (!gameLogs || gameLogs.length === 0) {
+    return '<div class="player-games-empty">Нет данных по отдельным матчам</div>';
+  }
+  return renderNestedPlayerStats(gameLogs, 'Матч');
+}
+
+function renderPlayersTable(teams) {
+  const sorted = sortData(teams, playersSortCol, playersSortAsc);
+  const tbody = document.getElementById('playersBody');
+
+  if (sorted.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="${PLAYERS_COLSPAN}" class="empty-msg">Нет данных</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = sorted.map((t, i) => {
+    const cells = [
+      ['neu', t.games, null],
+      [null, t.avgPlayedTime, 'avgPlayedTime'],
+      [null, t.avgPoints, 'avgPoints'],
+      [null, t.avgRebound, 'avgRebound'],
+      [null, t.avgDefRebound, 'avgDefRebound'],
+      [null, t.avgOffRebound, 'avgOffRebound'],
+      [null, t.avgAssist, 'avgAssist'],
+      [null, t.avgSteal, 'avgSteal'],
+      [null, t.avgBlock, 'avgBlock'],
+      [null, t.avgTurnover, 'avgTurnover'],
+      [null, t.avgFoul, 'avgFoul'],
+      [null, t.AvgOpponentFoul, 'AvgOpponentFoul'],
+      [null, t.avgKPI, 'avgKPI'],
+      [null, t.avgPlusMinus, 'avgPlusMinus'],
+      [null, t.shot1Pct, 'shot1Pct'],
+      [null, t.shot2Pct, 'shot2Pct'],
+      [null, t.shot3Pct, 'shot3Pct'],
+      [null, t.shotOnPlay, 'shotOnPlay'],
+    ];
+    const rowCells = cells.map(([baseCls, val, col]) => {
+      const extra = col ? bestWorstClass(col, val, teams) : '';
+      const cls = [baseCls, extra].filter(Boolean).join(' ');
+      const displayValue = col === 'avgPlayedTime' ? formatPlayedTime(val) : (val != null ? fmt(val) : '—');
+      return `<td class="${cls}">${displayValue}</td>`;
+    });
+    const isOpen = expandedPlayerKey === t.key;
+    const nameBtn = `<button type="button" class="player-name-btn${isOpen ? ' is-open' : ''}" data-player-key="${escapeAttr(t.key)}" title="Статистика по матчам"><span class="expand-icon">▸</span>${escapeHtml(t.name)}</button>`;
+    const mainRow = `<tr class="player-row" data-player-key="${escapeAttr(t.key)}"><td><span class="rank ${rankClass(i)}">${i + 1}</span>${nameBtn}</td>${rowCells.join('')}</tr>`;
+    if (!isOpen) return mainRow;
+    const detail = `<tr class="player-detail-row"><td colspan="${PLAYERS_COLSPAN}"><div class="player-games-pin"><div class="player-games-wrap">${renderPlayerGameLogs(t.gameLogs)}</div></div></td></tr>`;
+    return mainRow + detail;
+  }).join('');
+  syncPlayerGamesPinWidths();
+}
+
+function syncPlayerGamesPinWidths() {
+  document.querySelectorAll('.player-games-pin').forEach(pin => {
+    const wrap = pin.closest('.table-wrap');
+    if (!wrap) return;
+    const w = wrap.clientWidth;
+    pin.style.width = w + 'px';
+    pin.style.maxWidth = w + 'px';
+  });
+}
+
+window.addEventListener('resize', syncPlayerGamesPinWidths);
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function escapeAttr(str) {
+  return escapeHtml(str).replace(/'/g, '&#39;');
+}
+
+function togglePlayerExpand(playerKey) {
+  expandedPlayerKey = expandedPlayerKey === playerKey ? null : playerKey;
+  renderPlayersTable(currentPlayers);
+}
+
+function handlePlayersSort(col) {
+  if (currentPlayers.length === 0) return;
+  if (playersSortCol === col) {
+    playersSortAsc = !playersSortAsc;
+  } else {
+    playersSortCol = col;
+    playersSortAsc = col === 'name';
+  }
+  updatePlayersSortArrows(col);
+  renderPlayersTable(currentPlayers);
+}
+
+function handleSort(col) {
+  console.log('handleSort called:', col, 'currentTeams:', currentTeams.length, 'sortCol:', sortCol, 'sortAsc:', sortAsc);
+  if (currentTeams.length === 0) return;
+  if (sortCol === col) {
+    sortAsc = !sortAsc;
+  } else {
+    sortCol = col;
+    sortAsc = col === 'name';
+  }
+  console.log('After toggle:', sortCol, sortAsc);
+  updateSortArrows(col);
+  renderTable(currentTeams);
+}
+
+async function loadData() {
+  const btn = document.getElementById('refreshBtn');
+  btn.disabled = true;
+  setStatus('⏳ Загрузка данных...', 'loading');
+
+  if (GAME_IDS.length === 0) {
+    btn.disabled = false;
+    setStatus('Новый турнир ещё не загружен: добавьте id игр группы 3 в массивы страницы.', 'done');
+    sortCol = 'name';
+    sortAsc = true;
+    updateSortArrows('name');
+    renderTable(aggregate([]));
+    await loadShalashGames();
+    await loadPlayerStats();
+    renderSummerReference(MAIN_VARIANT);
+    return;
+  }
+
+  const allTeams = [];
+  let errors = 0;
+
+  for (const id of GAME_IDS) {
+    try {
+      const url = `${API_BASE}/${id}?compId=0`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      let teams = [];
+      if (Array.isArray(data)) {
+        teams = data;
+      } else if (data.Teams && Array.isArray(data.Teams)) {
+        teams = data.Teams;
+      } else if (data.teams && Array.isArray(data.teams)) {
+        teams = data.teams.map(t => ({
+          TeamName: t.teamName,
+          GameCount: t.gameCount,
+          Points: t.points,
+          AvgPoints: t.averages?.points,
+          AvgRebound: t.averages?.totalRebound,
+          AvgDefRebound: t.averages?.defRebound,
+          AvgOffRebound: t.averages?.offRebound,
+          AvgAssist: t.averages?.assists,
+          AvgSteal: t.averages?.steals,
+          AvgBlocks: t.averages?.blocks,
+          AvgTurnover: t.averages?.turnovers,
+          AvgFoul: t.averages?.fouls,
+          AvgOpponentFoul: t.averages?.opponentFouls,
+          AvgPlusMinus: t.averages?.plusMinus,
+          KPI: t.kpi,
+          Shot1Percent: t.shots?.shot1 ? (t.shots.goal1 / t.shots.shot1 * 100).toFixed(1).replace('.', ',') : null,
+          Shot2Percent: t.shots?.shot2 ? (t.shots.goal2 / t.shots.shot2 * 100).toFixed(1).replace('.', ',') : null,
+          Shot3Percent: t.shots?.shot3 ? (t.shots.goal3 / t.shots.shot3 * 100).toFixed(1).replace('.', ',') : null,
+          Shot23Percent: null,
+          Shot23: t.shots?.shot23 || 0,
+          Goal23: t.shots?.goal23 || 0,
+        }));
+      }
+
+      for (const t of teams) allTeams.push(parseTeam(t));
+    } catch (e) {
+      errors++;
+      console.warn(`Ошибка загрузки игры ${id}:`, e.message);
+    }
+  }
+
+  btn.disabled = false;
+
+  if (errors === GAME_IDS.length) {
+    setStatus('❌ Не удалось загрузить данные с сервера', 'error');
+    document.getElementById('statsBody').innerHTML = '<tr><td colspan="18" class="empty-msg">Ошибка загрузки данных. Проверьте консоль браузера.</td></tr>';
+    document.getElementById('insights').innerHTML = '';
+    await loadShalashGames();
+    await loadPlayerStats();
+    renderSummerReference(MAIN_VARIANT);
+    return;
+  }
+
+  if (errors > 0) {
+    setStatus(`⚠️ Загружено ${allTeams.length} команд (${errors} из ${GAME_IDS.length} игр не удалось)`, 'error');
+  } else {
+    setStatus('✅ Данные загружены', 'done');
+  }
+
+  const teams = aggregate(allTeams);
+  sortCol = 'kpi';
+  sortAsc = false;
+  updateSortArrows('kpi');
+  renderTable(teams);
+  await loadShalashGames();
+  await loadPlayerStats();
+  renderSummerReference(MAIN_VARIANT);
+}
+
+// Загрузка при открытии
+loadData();
+
+// Сортировка по клику на заголовок
+(function() {
+  const table = document.getElementById('statsTable');
+  if (!table) { console.log('statsTable not found'); return; }
+  console.log('Attaching sort listener to table');
+  table.addEventListener('click', function(e) {
+    console.log('Table click:', e.target.tagName, e.target.className);
+    const th = e.target.closest('th.sortable');
+    console.log('Found th:', th ? th.dataset.col : 'none');
+    if (!th) return;
+    handleSort(th.dataset.col);
+  });
+})();
+
+(function() {
+  const table = document.getElementById('shalashTable');
+  if (!table) return;
+  table.addEventListener('click', function(e) {
+    const matchBtn = e.target.closest('.player-name-btn[data-match-key]');
+    if (matchBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleMatchExpand(matchBtn.dataset.matchKey);
+      return;
+    }
+    const th = e.target.closest('th.sortable');
+    if (!th) return;
+    handleShalashSort(th.dataset.col);
+  });
+})();
+
+(function() {
+  const table = document.getElementById('playersTable');
+  if (!table) return;
+  table.addEventListener('click', function(e) {
+    const nameBtn = e.target.closest('.player-name-btn[data-player-key]');
+    if (nameBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      togglePlayerExpand(nameBtn.dataset.playerKey);
+      return;
+    }
+    const th = e.target.closest('th.sortable');
+    if (!th) return;
+    handlePlayersSort(th.dataset.col);
+  });
+})();
+</script>
+</body>
+</html>
