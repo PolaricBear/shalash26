@@ -12,4 +12,7 @@ window.GROUP_GAME_IDS = [
 window.CURRENT_GAMES = [
    { id: 1124777, date: '10.17', opponent: 'Спартак', score: '49:50' },
    { id: 1128249, date: '10.25', opponent: 'BASKET UNITY', score: '42:53' },
+   { id: 1140252, date: '10.25', opponent: 'Драконы', score: '63:60' },
+   { id: 1147210, date: '10.25', opponent: 'БК Просвет', score: '76:44' },
 ];
+
